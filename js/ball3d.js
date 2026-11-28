@@ -9,7 +9,8 @@
 // A minta a csonka ikozaéder (a klasszikus 32 foltos labda).
 // ============================================================
 var Ball3D = (function () {
-  var M = [1,0,0, 0,1,0, 0,0,1];          // test -> világ (x jobbra, y le, z a néző felé)
+  var MAIN = { M: [1,0,0, 0,1,0, 0,0,1] };  // a játéklabda tájolása (test -> világ: x jobbra, y le, z a néző felé)
+  var M = MAIN.M;                            // az éppen kezelt labdáé (a kapuban pihenőknek saját van)
   var ROLL = 0.5;                         // a valódi gurulás fele: 60 kép/mp mellett a teljes
                                           // sebesség már villódzna (kocsikerék-hatás)
   function norm(v) { var l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0]/l, v[1]/l, v[2]/l]; }
@@ -59,11 +60,12 @@ var Ball3D = (function () {
   function W(p) { return [M[0]*p[0]+M[1]*p[1]+M[2]*p[2], M[3]*p[0]+M[4]*p[1]+M[5]*p[2], M[6]*p[0]+M[7]*p[1]+M[8]*p[2]]; }
 
   // egy fizikai lépés: vx,vy px/lépés, r sugár, spin = csavar (rad/lépés)
-  function step(vx, vy, r, spin) {
+  function step(vx, vy, r, spin, o) {
+    o = o || MAIN; M = o.M;
     var v = Math.hypot(vx, vy);
     if (v > 1e-4 && r > 0) M = mul(rot([-vy/v, vx/v, 0], (v / r) * ROLL), M);
     if (spin) M = mul(rot([0, 0, 1], spin), M);
-    ortho();
+    ortho(); o.M = M;
   }
 
   // a pont a képen; a túloldali pontot a peremre húzzuk (így a folt szépen "lebukik")
@@ -73,9 +75,10 @@ var Ball3D = (function () {
   }
 
   // rajz: MÁR eltolt rendszerben (közép = 0,0), a gömb alapszíne már fent van
-  function paint(r, fill, seam) {
+  function paint(r, fill, seam, o) {
+    M = (o || MAIN).M;
     ctx.save();
-    if (typeof ballSquishDir === 'number') ctx.rotate(-ballSquishDir);   // a minta ne forogjon a lapulással
+    if (!o && typeof ballSquishDir === 'number') ctx.rotate(-ballSquishDir);   // a minta ne forogjon a lapulással
     ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI*2); ctx.clip();
     if (seam && r > 5) {
       ctx.strokeStyle = seam; ctx.lineWidth = Math.max(0.6, r*0.05); ctx.beginPath();
@@ -107,6 +110,7 @@ var Ball3D = (function () {
     ctx.restore();
   }
 
-  function reset() { M = [1,0,0, 0,1,0, 0,0,1]; step(1, 0.6, 1, 0.9); }   // ne mindig ugyanazzal az arcával induljon
-  return { step: step, paint: paint, reset: reset };
+  // másolat a játéklabda tájolásáról: a gól után a kapuba pottyanó labda ugyanazzal az arcával folytatja
+  function snap() { return { M: MAIN.M.slice() }; }
+  return { step: step, paint: paint, snap: snap };
 })();

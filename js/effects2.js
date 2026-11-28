@@ -111,6 +111,7 @@ function spawnGoalBall(x, y, vx, vy, side) {
     vx: startVX,
     vy: vy * 0.7,
     angle: ballAngle,
+    rot3: (typeof Ball3D !== 'undefined') ? Ball3D.snap() : null,
     settled: false,
     side: side
   });
@@ -128,6 +129,7 @@ function updateGoalBalls() {
     b.vx *= 0.98;
     b.x += b.vx;
     b.y += b.vy;
+    if (b.rot3) Ball3D.step(b.vx, b.vy, BR, 0, b.rot3);   // gurul, ahogy pattog
     b.angle += b.vx * 0.05 + b.vy * 0.02;
 
     // Bal zóna: 0..zoneW között pattog
@@ -173,19 +175,14 @@ function drawGoalBalls() {
     // Árnyék
     ctx.beginPath(); ctx.arc(b.x+2, b.y+2, BR, 0, Math.PI*2);
     ctx.fillStyle='rgba(0,0,0,0.35)'; ctx.fill();
-    // Labda
-    ctx.beginPath(); ctx.arc(b.x, b.y, BR, 0, Math.PI*2);
-    ctx.fillStyle='white'; ctx.fill();
-    // Forgó minta
+    // Labda — ugyanaz a gurulós 3D focilabda, mint a játékban (mindig klasszikus fehér)
     ctx.translate(b.x, b.y);
-    ctx.rotate(b.angle);
+    ballSphere(BR, '#ffffff', '#e8e8e8', '#c0c0c0', '#888888');
+    if (b.rot3) Ball3D.paint(BR, '#222', 'rgba(60,60,60,0.55)', b.rot3);
+    var gh = ctx.createRadialGradient(-BR*0.38, -BR*0.38, 0, -BR*0.2, -BR*0.2, BR*0.55);
+    gh.addColorStop(0, 'rgba(255,255,255,0.7)'); gh.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.beginPath(); ctx.arc(0, 0, BR, 0, Math.PI*2); ctx.fillStyle = gh; ctx.fill();
     ctx.translate(-b.x, -b.y);
-    drawPentagon(b.x, b.y, BR*0.38);
-    var angles=[0,72,144,216,288];
-    for (var j=0; j<5; j++) {
-      var rad=(angles[j]-90)*Math.PI/180;
-      drawPentagon(b.x+Math.cos(rad)*BR*0.65, b.y+Math.sin(rad)*BR*0.65, BR*0.28);
-    }
     // Keret
     ctx.beginPath(); ctx.arc(b.x, b.y, BR, 0, Math.PI*2);
     ctx.strokeStyle='#aaa'; ctx.lineWidth=1; ctx.stroke();
