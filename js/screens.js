@@ -11,6 +11,7 @@ var lastCoinDoubled = false; // Double coins beváltva ezen a meccsen?
 // Telepített appként fut? (TWA a Play Store-ból, vagy PWA a kezdőképernyőről)
 // Csak ekkor van értelme a "Exit game" gombnak — böngészőfülön a window.close() nem működik.
 function isStandalone() {
+  if (window.BKApp) return true;                                                                // saját Android-app (WebView)
   try {
     if (document.referrer && document.referrer.indexOf('android-app://') === 0) return true;   // TWA
     if (navigator.standalone) return true;                                                      // iOS
@@ -22,6 +23,7 @@ function isStandalone() {
 
 function exitGame() {
   if (!window.confirm('Exit Blaze Kick?')) return;
+  if (window.BKApp) { try { window.BKApp.exit(); } catch(e) {} return; }
   try { window.close(); } catch(e) {}
   // Ha a rendszer nem engedte bezárni, legalább ne maradjon félkész állapot
   setTimeout(function(){ running = false; paused = false; }, 100);

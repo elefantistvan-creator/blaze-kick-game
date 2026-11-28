@@ -63,6 +63,7 @@ function endGame(won) {
 
 // --- Immerzív: teljes képernyő visszakérése, ha a rendszer elvette ---
 function reRequestFullscreen() {
+  if (window.BKApp) return;               // az app eleve teljes képernyős
   var el = document.documentElement;
   if (document.fullscreenElement || document.webkitFullscreenElement) return;
   if (el.requestFullscreen) { el.requestFullscreen().catch(function(){}); }
@@ -112,9 +113,7 @@ function doStart() {
   if (po) po.style.display = 'none';
   // Véletlenszerű napszak
   isNight = Math.random() > 0.5;
-  var el=document.documentElement;
-  if(el.requestFullscreen) el.requestFullscreen();
-  else if(el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+  reRequestFullscreen();
   sc1=0; sc2=0; s1El.textContent='0'; s2El.textContent='0';
   spd=baseSpd; goalTime=0; running=false; gameStartTime=0;
   touchLeft=null; touchRight=null; lastLeftY=null; lastRightY=null;
@@ -292,3 +291,18 @@ window.addEventListener('resize', function(){ if(running) setup(); });
 })();
 
 setup(); loop();
+
+// --- Android-app horgok (a MainActivity hívja) ---
+// Vissza gomb: true = a játék kezelte, false = főmenüben vagyunk -> az app bezárul
+window.bkBack = function () {
+  var ho = document.getElementById('howToOverlay');
+  if (ho && ho.style.display === 'flex') { hideHowTo(); return true; }
+  if (running) { pauseGame(); return true; }
+  if (paused) { resumeGame(); return true; }
+  var ms = document.getElementById('menuScreen');
+  if (ms && getComputedStyle(ms).display !== 'none') return false;
+  if (typeof countdown !== 'undefined' && countdown > 0) return true;
+  Screens.show('menu'); return true;
+};
+// Az app háttérbe kerül (hívás, kikapcsolt képernyő): meccs közben szünet
+window.bkAppPause = function () { if (running) pauseGame(); };

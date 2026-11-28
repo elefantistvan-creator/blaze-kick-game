@@ -12,7 +12,9 @@ var Haptics = (function () {
 
   var KEY = 'bk_vibe';
   var enabled = true;
-  var supported = (typeof navigator !== 'undefined' &&
+  // Android-appban (WebView) a navigator.vibrate nem működik -> az app hídja rezeg
+  var app = (typeof window !== 'undefined' && window.BKApp) ? window.BKApp : null;
+  var supported = !!app || (typeof navigator !== 'undefined' &&
                    typeof navigator.vibrate === 'function');
 
   // Minták (ms). Az ütés rövid koppanás, a gól egy dupla lüktetés.
@@ -31,7 +33,10 @@ var Haptics = (function () {
 
   function fire(pattern) {
     if (!enabled || !supported) return;
-    try { navigator.vibrate(pattern); } catch (e) {}
+    try {
+      if (app) app.vibrate(JSON.stringify([].concat(pattern)));
+      else navigator.vibrate(pattern);
+    } catch (e) {}
   }
 
   return {
