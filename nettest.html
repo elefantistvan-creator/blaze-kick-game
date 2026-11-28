@@ -234,7 +234,7 @@ function startHost(){
   $('codeTxt').textContent=code;
   const url=location.origin+location.pathname+'?c='+code;
   $('urlTxt').textContent=url;
-  loadScript('https://unpkg.com/qrcode-generator@1.4.4/qrcode.js',()=>{ try{ const q=qrcode(0,'M'); q.addData(url); q.make(); $('qr').innerHTML=q.createImgTag(6,0); }catch(e){} },()=>{});
+  loadScript('https://unpkg.com/qrcode-generator@1.4.4/qrcode.js',()=>{ try{ const q=qrcode(0,'M'); q.addData(url); q.make(); $('qr').innerHTML=q.createImgTag(6,24); }catch(e){} },()=>{});
   show('wait'); onMsg=onMessage;
   connect(()=>{ $('sStatus').textContent='Waiting for the other phone…'; },()=>{ $('sStatus').textContent='No connection to the relay.'; });
 }
