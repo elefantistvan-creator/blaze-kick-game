@@ -1,3 +1,4 @@
+var pitchCache = null, pitchKey = '';
 // --- Rajzolás ---
 function draw() {
   if (typeof updateBonusBanner === 'function') updateBonusBanner();   // 2P: mi az aktív bónusz
@@ -32,9 +33,20 @@ function draw() {
     var sy = PLH/gh;                 // függőlegesen a keretig
     var dw = IW*sx, dh = IH*sy;
     var dx = (PLX - GD) - gl*sx, dy = PLY - gt*sy;
-    ctx.drawImage(pitchImg, dx, dy, dw, dh);
-    if (isNight) {  // esti hangulat: enyhe sötétítés + reflektor a labdára
-      ctx.fillStyle='rgba(0,0,10,0.28)'; ctx.fillRect(0,0,W,H);
+    // A nagy (1536x1024) képet csak egyszer kicsinyítjük képernyőméretre, utána
+    // a kész háttér másolódik — képkockánként kicsinyíteni drága volt.
+    var pk = W+'x'+H+'|'+pitchImg.src+'|'+(isNight?1:0);
+    if (pitchKey !== pk) {
+      if (!pitchCache) pitchCache = document.createElement('canvas');
+      pitchCache.width = W; pitchCache.height = H;
+      var pc = pitchCache.getContext('2d');
+      pc.fillStyle = '#0c0c12'; pc.fillRect(0,0,W,H);
+      pc.drawImage(pitchImg, dx, dy, dw, dh);
+      if (isNight) { pc.fillStyle='rgba(0,0,10,0.28)'; pc.fillRect(0,0,W,H); }
+      pitchKey = pk;
+    }
+    ctx.drawImage(pitchCache, 0, 0);
+    if (isNight) {  // esti hangulat: reflektor a labdára (a sötétítés már a gyorsítótárban van)
       var rgrad = ctx.createRadialGradient(bx,by,0,bx,by,PLH*0.4);
       rgrad.addColorStop(0,'rgba(255,255,220,0.16)');
       rgrad.addColorStop(1,'rgba(0,0,0,0)');
@@ -104,7 +116,7 @@ function draw() {
   }
 
   // Motion trail
-  if (running) { updateTrail(); coolPads(); }
+  // (updateTrail + coolPads: a fix lépésközben fut, main.js)
   drawTrail();
 
   // Porfelhő

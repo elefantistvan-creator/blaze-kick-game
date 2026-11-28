@@ -1,12 +1,29 @@
 
 
-function loop() {
-  if (running) {
-    if (is2P) { updateBonus2P(); updateBall(); updateBallRotation(); }
-    else      { updateAI(); updateBall(); updateBallRotation(); }
+// FIX LÉPÉSKÖZ: a fizika mindig 60 lépés/másodperc, a képfrissítéstől függetlenül.
+// Régen képkockánként lépett a labda -> ha a telefon belassult (melegedés, sok
+// meccs után), a LABDA is lassult; 120 Hz-es kijelzőn pedig kétszer gyorsabb volt.
+var SIM_DT = 1000 / 60, simAcc = 0, simLast = 0;
+function loop(t) {
+  t = t || performance.now();
+  var el = simLast ? t - simLast : SIM_DT;
+  simLast = t;
+  if (el > 250) el = SIM_DT;              // háttérből visszatérés: ne ugorjon előre
+  simAcc += el;
+  var steps = 0;
+  while (simAcc >= SIM_DT && steps < 5) {
+    if (running) {
+      if (is2P) { updateBonus2P(); updateBall(); updateBallRotation(); }
+      else      { updateAI(); updateBall(); updateBallRotation(); }
+      updateTrail(); coolPads();
+    }
+    simAcc -= SIM_DT; steps++;
   }
-  draw();
-  updateTapHints();
+  if (steps >= 5) simAcc = 0;             // nagyon lassú gépen inkább lassuljon, mint hogy bepótoljon
+  // Menüben nem rajzolunk: a takaró képernyő mögött a pálya feleslegesen fűtötte a telefont
+  var idle = !running && !paused && !(countdown > 0) && !goalScored &&
+             typeof Screens !== 'undefined' && Screens.anyOpen && Screens.anyOpen();
+  if (!idle) { draw(); updateTapHints(); }
   requestAnimationFrame(loop);
 }
 
