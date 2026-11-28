@@ -1,6 +1,6 @@
 // Blaze Kick Service Worker - v2 (modularizált verzió)
 // FONTOS: minden deploy előtt növeld a verziószámot!
-var CACHE = 'blazekick-v72';
+var CACHE = 'blazekick-v73';
 
 var ASSETS = [
   './',
@@ -109,7 +109,8 @@ self.addEventListener('fetch', function(e) {
   var isIndex = e.request.mode === 'navigate' || url.pathname.endsWith('/index.html');
   if (isIndex) {
     e.respondWith(
-      fetch(e.request).then(function(resp) {
+      // cache:'no-cache': a böngésző HTTP-gyorsítótára (GitHub Pages: 10 perc) se adhasson régi index.html-t
+      fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }).then(function(resp) {
         if (resp && resp.status === 200 && e.request.method === 'GET') {
           var copy = resp.clone();
           caches.open(CACHE).then(function(c) { c.put(e.request, copy); });
