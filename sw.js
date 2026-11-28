@@ -1,6 +1,6 @@
 // Blaze Kick Service Worker - v2 (modularizált verzió)
 // FONTOS: minden deploy előtt növeld a verziószámot!
-var CACHE = 'blazekick-v68';
+var CACHE = 'blazekick-v69';
 
 var ASSETS = [
   './',
@@ -14,6 +14,7 @@ var ASSETS = [
   './js/haptics.js',
   './js/progress.js',
   './js/difficulty.js',
+  './js/ball3d.js',
   './js/skins.js',
   './js/profile.js',
   './js/state.js',

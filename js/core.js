@@ -60,6 +60,7 @@ function stageMult() { return Difficulty.ballMult(stage); }
 function updateBallRotation() {
   ballSpin *= 0.96;
   ballAngle += ballSpin * 0.3 + (bvx > 0 ? 1 : -1) * 0.015;
+  if (typeof Ball3D !== 'undefined' && ballVisible) Ball3D.step(bvx, bvy, BR, ballSpin * 0.3);
   ballSquish *= 0.82;
 }
 

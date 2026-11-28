@@ -214,36 +214,14 @@ function ballSphere(r, c0, c1, c2, c3) {
   ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI*2);
   ctx.fillStyle = g; ctx.fill();
 }
-function ballPentagons(r, ang, fill) {
-  ctx.save();
-  ctx.rotate(ang);
-  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI*2); ctx.clip();
-  ctx.fillStyle = fill;
-  var ps = r*0.36, i, j, a;
-  ctx.beginPath();
-  for (i = 0; i < 5; i++) {
-    a = (i*72-90)*Math.PI/180;
-    if (i === 0) ctx.moveTo(Math.cos(a)*ps, Math.sin(a)*ps);
-    else         ctx.lineTo(Math.cos(a)*ps, Math.sin(a)*ps);
-  }
-  ctx.closePath(); ctx.fill();
-  for (var k = 0; k < 5; k++) {
-    var rad = (k*72-90)*Math.PI/180;
-    var cx = Math.cos(rad)*r*0.63, cy = Math.sin(rad)*r*0.63, ps2 = r*0.27;
-    ctx.beginPath();
-    for (j = 0; j < 5; j++) {
-      var a2 = (j*72-90)*Math.PI/180;
-      if (j === 0) ctx.moveTo(cx+Math.cos(a2)*ps2, cy+Math.sin(a2)*ps2);
-      else         ctx.lineTo(cx+Math.cos(a2)*ps2, cy+Math.sin(a2)*ps2);
-    }
-    ctx.closePath(); ctx.fill();
-  }
-  ctx.restore();
+// A foltos labdák (Classic, Fireball, Toxic, Gold) igazi gömbként gurulnak: ball3d.js
+function ballPentagons(r, ang, fill, seam) {
+  Ball3D.paint(r, fill, seam);
 }
 
 function ballClassic(r, ang) {
   ballSphere(r, '#ffffff', '#e8e8e8', '#c0c0c0', '#888888');
-  ballPentagons(r, ang, '#222');
+  ballPentagons(r, ang, '#222', 'rgba(60,60,60,0.55)');
 }
 function ballFire(r, ang, now) {
   glowDisc(r, 'rgba(255,130,30,0.55)', 0.85 + 0.15*Math.sin(now/180));
