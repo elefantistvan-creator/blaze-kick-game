@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Blaze Kick – online test</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b1020;color:#e9edf3;font:15px system-ui,sans-serif;overflow:hidden;touch-action:none}
+  .wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;box-sizing:border-box;text-align:center}
+  button{font:600 17px system-ui;padding:14px 26px;border-radius:12px;border:0;background:#ff8a1f;color:#1a0d00;min-width:220px}
+  button.alt{background:#24304f;color:#e9edf3}
+  .big{font:800 44px system-ui;letter-spacing:6px}
+  .muted{color:#9aa6b8;font-size:13px}
+  .hidden{display:none!important}
+  #game{position:fixed;inset:0}
+  canvas{display:block;width:100%;height:100%}
+  #hud{position:fixed;left:6px;top:6px;font:12px ui-monospace,monospace;white-space:pre;background:rgba(0,0,0,.55);padding:6px 8px;border-radius:8px;pointer-events:none}
+  #spd{position:fixed;right:6px;top:6px;display:flex;gap:6px}
+  #spd button{min-width:0;padding:8px 12px;font-size:14px}
+</style></head><body>
+
+<div id="pick" class="wrap">
+  <div class="big" style="font-size:30px;letter-spacing:2px">BLAZE KICK<br>ONLINE TEST</div>
+  <button id="bHost">Create match</button>
+  <button id="bJoin" class="alt">Join with code</button>
+  <p class="muted">Measures the real delay between two phones and plays a live ball on it.</p>
+</div>
+
+<div id="wait" class="wrap hidden">
+  <div class="muted">Code</div>
+  <div class="big" id="codeTxt">----</div>
+  <div id="qr"></div>
+  <div class="muted" id="urlTxt"></div>
+  <p id="sStatus" class="muted">Connecting…</p>
+</div>
+
+<div id="join" class="wrap hidden">
+  <input id="codeIn" maxlength="4" placeholder="CODE" style="font:800 34px system-ui;width:180px;text-align:center;text-transform:uppercase;border-radius:12px;border:0;padding:10px">
+  <button id="bGo">Join</button>
+  <p id="jStatus" class="muted"></p>
+</div>
+
+<div id="game" class="hidden">
+  <canvas id="cv"></canvas>
+  <div id="hud"></div>
+  <div id="spd"><button id="bSlow" class="alt">−</button><button id="bFast" class="alt">+</button></div>
+</div>
+
+<script>
+// ---------- relay (handshake only) : same public MQTT brokers as Gorillas ----------
+const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+const ROOT='blaze-net/v1/';
+let role='', code='', clients=[], onMsg=()=>{};
+const $=id=>document.getElementById(id);
+const show=id=>{ for(const s of ['pick','wait','join','game']) $(s).classList.toggle('hidden',s!==id); };
+function loadScript(src,cb,err){ const s=document.createElement('script'); s.src=src; s.onload=cb; s.onerror=err; document.head.appendChild(s); }
+function inbox(){ return ROOT+code+(role==='host'?'/h':'/g'); }
+function outbox(){ return ROOT+code+(role==='host'?'/g':'/h'); }
+let pc=null, dc=null, path='relay', pathKind='';
+let relayMsgs=0;
+function send(m,qos){ const t=JSON.stringify(m);
+  if(dc && dc.readyState==='open' && m.t!=='sdp' && m.t!=='ice'){ try{ dc.send(t); if(!qos) return; }catch(e){} }
+  for(const c of clients){ try{ if(c.connected) c.publish(outbox(),t,{qos:qos||0}); }catch(e){} } }
+function connect(onReady,onErr){
+  const go=()=>{ let ready=false, failed=0;
+    for(const url of BROKERS){
+      let c; try{ c=mqtt.connect(url,{clientId:'bk_'+Math.random().toString(36).slice(2,10),clean:true,reconnectPeriod:3000,connectTimeout:8000}); }catch(e){ failed++; continue; }
+      clients.push(c);
+      c.on('connect',()=>{ c.subscribe(inbox(),{qos:0}); if(!ready){ ready=true; onReady(); } });
+      c.on('message',(tp,p)=>{ try{ const m=JSON.parse(p.toString()); if(m.t==='sdp'||m.t==='ice') rtcSignal(m); else { relayMsgs++; if(!(dc&&dc.readyState==='open')) onMsg(m); } }catch(e){} });
+      c.on('error',()=>{ if(++failed>=BROKERS.length && !ready) onErr(); });
+    } };
+  if(window.mqtt) go(); else loadScript('https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js',go,onErr);
+}
+// ---------- direct link (WebRTC) ----------
+function rtcStart(isHost){
+  if(pc) return;
+  pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+  pc.onicecandidate=e=>{ if(e.candidate) send({t:'ice',c:e.candidate.toJSON()},1); };
+  pc.onconnectionstatechange=()=>{ if(pc.connectionState==='failed'||pc.connectionState==='closed'){ path='relay'; dc=null; } };
+  const wire=ch=>{ dc=ch; ch.onopen=()=>{ path='direct'; setTimeout(checkPath,500); }; ch.onclose=()=>{ path='relay'; };
+    ch.onmessage=e=>{ try{ onMsg(JSON.parse(e.data)); }catch(x){} }; };
+  if(isHost){
+    wire(pc.createDataChannel('game',{ordered:false,maxRetransmits:0}));
+    pc.createOffer().then(o=>pc.setLocalDescription(o)).then(()=>send({t:'sdp',d:pc.localDescription.toJSON()},1));
+  } else pc.ondatachannel=e=>wire(e.channel);
+}
+let iceWait=[];
+async function rtcSignal(m){
+  if(m.t==='sdp'){
+    if(m.d.type==='offer'){ if(pc) return; rtcStart(false); }
+    if(!pc || pc.remoteDescription) return;
+    // both relay servers deliver the same message: the second copy must be ignored
+    if(m.d.type==='answer' && pc.signalingState!=='have-local-offer') return;
+    try{ await pc.setRemoteDescription(m.d); }catch(e){ return; }
+    for(const c of iceWait){ try{ await pc.addIceCandidate(c); }catch(e){} } iceWait=[];
+    if(m.d.type==='offer'){ const a=await pc.createAnswer(); await pc.setLocalDescription(a); send({t:'sdp',d:pc.localDescription.toJSON()},1); }
+  } else if(m.t==='ice'){
+    if(!pc || !pc.remoteDescription) iceWait.push(m.c); else { try{ await pc.addIceCandidate(m.c); }catch(e){} }
+  }
+}
+async function checkPath(){   // host = same wifi, srflx = through the internet, relay = TURN server
+  try{ const r=await pc.getStats(); let pair=null, loc={};
+    r.forEach(v=>{ if(v.type==='candidate-pair' && v.nominated && v.state==='succeeded') pair=v; if(v.type==='local-candidate') loc[v.id]=v; });
+    if(pair && loc[pair.localCandidateId]) pathKind=loc[pair.localCandidateId].candidateType;
+  }catch(e){}
+}
+
+// ---------- the test match ----------
+// World: 100 wide x 160 tall. Host paddle at the bottom, guest at the top.
+// Each phone draws its OWN paddle at the bottom (guest view is rotated 180°).
+const W=100, H=160, PW=22, PH=3, BR=2.4;
+let S={bx:50,by:80,vx:0.9,vy:1.6, hx:50, gx:50, sh:0, sg:0, spd:1};   // shared state (host is the referee)
+let myX=50, linked=false, lastHeard=0;
+let net={rtts:[], gaps:[], lastArr:0, got:0, expect:0, lastSeq:-1, lost:0, rate:0, rcount:0, rT:0};
+let lastState=null, stateAt=0, seq=0, predHitUntil=0;
+
+function median(a){ if(!a.length) return 0; const b=[...a].sort((x,y)=>x-y); return b[b.length>>1]; }
+function p95(a){ if(!a.length) return 0; const b=[...a].sort((x,y)=>x-y); return b[Math.min(b.length-1,Math.floor(b.length*.95))]; }
+
+function serve(dir){ S.bx=50; S.by=80; const a=(Math.random()*.8-.4); S.vx=Math.sin(a)*1.8; S.vy=Math.cos(a)*1.8*dir; }
+function hostStep(){   // 60 steps / s
+  const k=S.spd;
+  S.bx+=S.vx*k; S.by+=S.vy*k;
+  if(S.bx<BR){ S.bx=BR; S.vx=Math.abs(S.vx); } if(S.bx>W-BR){ S.bx=W-BR; S.vx=-Math.abs(S.vx); }
+  // host paddle (bottom)
+  if(S.vy>0 && S.by+BR>=H-8-PH && S.by<H-8 && Math.abs(S.bx-S.hx)<PW/2+BR){ S.vy=-Math.abs(S.vy); S.vx+=(S.bx-S.hx)*0.06; S.by=H-8-PH-BR; }
+  // guest paddle (top) — unless the guest already reported the hit itself
+  if(S.vy<0 && S.by-BR<=8+PH && S.by>8 && Math.abs(S.bx-S.gx)<PW/2+BR){ S.vy=Math.abs(S.vy); S.vx+=(S.bx-S.gx)*0.06; S.by=8+PH+BR; }
+  S.vx=Math.max(-2.6,Math.min(2.6,S.vx));
+  if(S.by>H+4){ S.sg++; serve(-1); } if(S.by<-4){ S.sh++; serve(1); }
+}
+// guest says "I hit it" (seen on its own screen) -> accept if the ball is plausibly there
+function hostOnHit(m){
+  if(S.vy<0 && S.by<8+PH+BR+12 && Math.abs(m.bx-S.bx)<8){ S.vy=Math.abs(S.vy); S.vx=m.vx; S.by=Math.max(S.by,8+PH+BR); }
+}
+
+function onMessage(m){
+  lastHeard=performance.now();
+  if(!linked){ linked=true; startGame(); }
+  if(m.t==='pq'){ send({t:'pa',s:m.s}); return; }
+  if(m.t==='pa'){ net.rtts.push(performance.now()-m.s); if(net.rtts.length>40) net.rtts.shift(); return; }
+  if(m.t==='hello'){ if(role==='host') send({t:'hello'}); return; }
+  if(role==='host'){
+    if(m.t==='p'){ S.gx=m.x; }
+    else if(m.t==='hit') hostOnHit(m);
+    else if(m.t==='spd'){ S.spd=m.v; }
+  } else {
+    if(m.t==='s'){
+      const now=performance.now();
+      if(net.lastArr){ net.gaps.push(now-net.lastArr); if(net.gaps.length>60) net.gaps.shift(); } net.lastArr=now;
+      if(net.lastSeq>=0 && m.n>net.lastSeq+1) net.lost+=m.n-net.lastSeq-1;
+      if(m.n>net.lastSeq){ net.lastSeq=m.n; net.got++; net.rcount++;
+        if(now<predHitUntil && m.vy<0) return;   // our own predicted bounce is newer than this packet
+        lastState=m; stateAt=now; S.sh=m.sh; S.sg=m.sg; S.hx=m.hx; S.spd=m.k; }
+    }
+  }
+}
+
+let cv, cx;
+function startGame(){
+  show('game'); cv=$('cv'); cx=cv.getContext('2d'); fit(); addEventListener('resize',fit);
+  const touch=e=>{ const t=e.touches?e.touches[0]:e; if(!t) return; const r=cv.getBoundingClientRect();
+    let x=(t.clientX-r.left)/r.width*W; if(role==='guest') x=W-x; myX=Math.max(PW/2,Math.min(W-PW/2,x)); e.preventDefault(); };
+  cv.addEventListener('touchstart',touch,{passive:false}); cv.addEventListener('touchmove',touch,{passive:false}); cv.addEventListener('mousemove',touch);
+  $('bSlow').onclick=()=>setSpd(-0.1); $('bFast').onclick=()=>setSpd(0.1);
+  setInterval(()=>send({t:'pq',s:performance.now()}),250);
+  if(role==='host') serve(1);
+  requestAnimationFrame(loop);
+}
+function setSpd(d){ S.spd=Math.round(Math.max(0.5,Math.min(2.5,S.spd+d))*10)/10; if(role==='guest') send({t:'spd',v:S.spd}); }
+function fit(){ const d=devicePixelRatio||1; cv.width=innerWidth*d; cv.height=innerHeight*d; }
+
+let acc=0, last=0, sendAcc=0;
+function loop(t){
+  const dt=last?Math.min(250,t-last):16.7; last=t;
+  if(role==='host'){
+    S.hx=myX; acc+=dt;
+    while(acc>=1000/60){ hostStep(); acc-=1000/60; sendAcc++;
+      if(sendAcc>=2){ sendAcc=0; send({t:'s',n:++seq,bx:+S.bx.toFixed(2),by:+S.by.toFixed(2),vx:+S.vx.toFixed(3),vy:+S.vy.toFixed(3),hx:+S.hx.toFixed(1),sh:S.sh,sg:S.sg,k:S.spd}); } }   // 30 / s
+  } else {
+    S.gx=myX; send({t:'p',x:+myX.toFixed(1)});
+    if(lastState){
+      // the ball keeps moving between packets: extrapolate from the last state
+      const steps=(performance.now()-stateAt)/(1000/60)*S.spd;
+      let bx=lastState.bx+lastState.vx*steps, by=lastState.by+lastState.vy*steps;
+      if(bx<BR) bx=2*BR-bx; if(bx>W-BR) bx=2*(W-BR)-bx;
+      // our own paddle: decide the hit HERE, so it never passes through it
+      if(lastState.vy<0 && by-BR<=8+PH && by>4 && Math.abs(bx-myX)<PW/2+BR){
+        const nvx=Math.max(-2.6,Math.min(2.6,lastState.vx+(bx-myX)*0.06));
+        lastState={...lastState,bx:bx,by:8+PH+BR,vx:nvx,vy:Math.abs(lastState.vy)}; stateAt=performance.now();
+        predHitUntil=stateAt+ (median(net.rtts)||100)*1.5 + 60;
+        send({t:'hit',bx:+bx.toFixed(2),vx:+nvx.toFixed(3)});
+        bx=lastState.bx; by=lastState.by;
+      }
+      S.bx=bx; S.by=by;
+    }
+  }
+  const now=performance.now();
+  if(now-net.rT>1000){ net.rate=net.rcount*1000/(now-net.rT||1); net.rcount=0; net.rT=now; }
+  draw(); hud();
+  requestAnimationFrame(loop);
+}
+function draw(){
+  const cw=cv.width, ch=cv.height, sc=Math.min(cw/W,ch/H), ox=(cw-W*sc)/2, oy=(ch-H*sc)/2;
+  cx.fillStyle='#0b1020'; cx.fillRect(0,0,cw,ch);
+  cx.save(); cx.translate(ox,oy); cx.scale(sc,sc);
+  if(role==='guest'){ cx.translate(W,H); cx.rotate(Math.PI); }   // each player sees his own goal at the bottom
+  cx.fillStyle='#1f6b3a'; cx.fillRect(0,0,W,H);
+  cx.strokeStyle='rgba(255,255,255,.5)'; cx.lineWidth=.4; cx.strokeRect(1,1,W-2,H-2);
+  cx.beginPath(); cx.moveTo(0,H/2); cx.lineTo(W,H/2); cx.stroke(); cx.beginPath(); cx.arc(W/2,H/2,12,0,7); cx.stroke();
+  const hx=role==='host'?myX:S.hx, gx=role==='guest'?myX:S.gx;
+  cx.fillStyle='#ff8a1f'; cx.fillRect(hx-PW/2,H-8-PH,PW,PH);
+  cx.fillStyle='#4aa3ff'; cx.fillRect(gx-PW/2,8,PW,PH);
+  cx.fillStyle='#fff'; cx.beginPath(); cx.arc(S.bx,S.by,BR,0,7); cx.fill();
+  cx.restore();
+  cx.fillStyle='rgba(255,255,255,.85)'; cx.font=(28*(devicePixelRatio||1))+'px system-ui'; cx.textAlign='right';
+  const me=role==='host'?S.sh:S.sg, op=role==='host'?S.sg:S.sh;
+  cx.fillText(me+' : '+op, cw-14*(devicePixelRatio||1), ch-20*(devicePixelRatio||1));
+}
+function hud(){
+  const lossPct=net.got+net.lost?net.lost*100/(net.got+net.lost):0;
+  const kind=path==='direct'?(pathKind==='host'?'DIRECT · same wifi':pathKind==='relay'?'DIRECT · via TURN':'DIRECT · internet'):'RELAY (MQTT server)';
+  $('hud').textContent=
+    kind+'\n'+
+    'round trip  '+median(net.rtts).toFixed(0)+' ms median · '+p95(net.rtts).toFixed(0)+' ms worst 5%\n'+
+    (role==='guest'?'ball update '+net.rate.toFixed(0)+'/s · gap '+median(net.gaps).toFixed(0)+'/'+p95(net.gaps).toFixed(0)+' ms · lost '+lossPct.toFixed(1)+'%\n':'')+
+    'speed ×'+S.spd.toFixed(1)+'   '+(role==='host'?'HOST (orange)':'GUEST (blue)');
+}
+
+// ---------- start ----------
+function startHost(){
+  role='host';
+  code=Array.from({length:4},()=>'ABCDEFGHJKMNPQRSTUVWXYZ'[Math.floor(Math.random()*23)]).join('');
+  $('codeTxt').textContent=code;
+  const url=location.origin+location.pathname+'?c='+code;
+  $('urlTxt').textContent=url;
+  loadScript('https://unpkg.com/qrcode-generator@1.4.4/qrcode.js',()=>{ try{ const q=qrcode(0,'M'); q.addData(url); q.make(); $('qr').innerHTML=q.createImgTag(6,0); }catch(e){} },()=>{});
+  show('wait'); onMsg=onMessage;
+  connect(()=>{ $('sStatus').textContent='Waiting for the other phone…'; },()=>{ $('sStatus').textContent='No connection to the relay.'; });
+}
+function startGuest(c){
+  role='guest'; code=c.toUpperCase(); onMsg=onMessage; show('join'); $('jStatus').textContent='Connecting…';
+  connect(()=>{ $('jStatus').textContent='Linking…'; send({t:'hello'},1); setTimeout(()=>rtcAsk(),300); },()=>{ $('jStatus').textContent='No connection to the relay.'; });
+}
+function rtcAsk(){ send({t:'hello'},1); }
+// the host starts the direct link once it hears the guest
+const _om=onMessage;
+onMessage=function(m){ if(role==='host' && m.t==='hello' && !pc) rtcStart(true); _om(m); };
+$('bHost').onclick=startHost;
+$('bJoin').onclick=()=>show('join');
+$('bGo').onclick=()=>{ const c=$('codeIn').value.trim(); if(c.length===4) startGuest(c); };
+const pre=new URLSearchParams(location.search).get('c');
+if(pre) startGuest(pre);
+</script>
+</body></html>
