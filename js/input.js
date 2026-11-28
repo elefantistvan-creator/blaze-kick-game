@@ -1,6 +1,4 @@
 function getTouchSide(clientX) {
-  // online: the whole screen moves MY two players
-  if (typeof NetMP !== 'undefined' && NetMP.touchSide()) return NetMP.touchSide();
   var lRect = lsav.getBoundingClientRect();
   var rRect = rsav.getBoundingClientRect();
   var mRect = document.getElementById('mid').getBoundingClientRect();
@@ -84,6 +82,8 @@ function resetPowerCooldown() { powerReadyAt = 0; }     // meccs elején tölve 
 
 function doPowerHit(side) {
   if (!running) return;
+  // online: whichever half was tapped, it is MY pair that hits
+  if (typeof NetMP !== 'undefined' && NetMP.active()) side = NetMP.role() === 'host' ? 'right' : 'left';
   if (!powerCharged()) return;             // még tölt
   var pads = myPads(side), best = null, bestD = Infinity;
   for (var i = 0; i < pads.length; i++) {
@@ -155,7 +155,8 @@ document.addEventListener('pointermove', function(e) {
     e.preventDefault();
     var d = (e.clientY - lastLeftY) * dragScale();
     lastLeftVY = e.clientY - lastLeftY;  // csavar sebessége
-    if (is2P) {
+    if (netMove('left', d)) { /* online: bal kéz = a bal oldali ütőm */ }
+    else if (is2P) {
       // Bal fél = 2. játékos: kapus (py, bal szél) + csatár (my) EGYÜTT
       var lo = MR;
       var sd2 = d * slowP2();
@@ -172,7 +173,8 @@ document.addEventListener('pointermove', function(e) {
     e.preventDefault();
     var d = (e.clientY - lastRightY) * dragScale();
     lastRightVY = e.clientY - lastRightY;  // csavar sebessége
-    if (is2P) {
+    if (netMove('right', d)) { /* online: jobb kéz = a jobb oldali ütőm */ }
+    else if (is2P) {
       // Jobb fél = 1. játékos: kapus (ay, jobb szél) + csatár (amy) EGYÜTT
       var ro = MR;
       var sd1 = d * slowP1();
@@ -282,3 +284,17 @@ function updateTapHints() {
   if (_barR && _barR.style.width !== pct) _barR.style.width = pct;
 }
 
+
+// Online: mint a Stage-ben — a képernyő bal fele a BAL oldali ütőmet, a jobb fele a JOBB oldalit mozgatja.
+//   Vendég (bal csapat):  bal fél = kapus (py),   jobb fél = csatár (my)
+//   Host   (jobb csapat): bal fél = csatár (amy), jobb fél = kapus (ay)
+function netMove(half, d) {
+  if (typeof NetMP === 'undefined' || !NetMP.active()) return false;
+  var host = NetMP.role() === 'host';
+  var k = host ? slowP1() : slowP2();
+  var lo = MR;
+  var clamp = function (v) { return Math.max(PLY + lo, Math.min(PLY + PLH - lo, v + d * k)); };
+  if (host) { if (half === 'left') amy = clamp(amy); else ay = clamp(ay); }
+  else      { if (half === 'left') py  = clamp(py);  else my = clamp(my); }
+  return true;
+}
