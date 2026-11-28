@@ -64,8 +64,10 @@ function p2Bolts(s) { return s <= 3 ? 1 : (s <= 7 ? 2 : 3); }
 // Melyik season pályája választható? Amelyikbe a kampányban BELÉPTÉL.
 function p2SeasonUnlocked(s) { return s <= seasonOf(Progress.unlockedMax()); }
 
-function start2Player(season) {
-  p2Season = (season && p2SeasonUnlocked(season)) ? season : 1;
+function start2Player(season, fromNet) {
+  // online: only the host picks the pitch
+  if (typeof NetMP !== 'undefined' && NetMP.linked() && NetMP.role() === 'guest' && !fromNet) return;
+  p2Season = (season && (fromNet || p2SeasonUnlocked(season))) ? season : 1;
   bkMode = 'twoplayer';
   is2P = true;
   currentStage = 1; stage = 1;   // a kampány-görbe 2P-ben nem érvényes (l. P2_SPEED)
@@ -74,6 +76,7 @@ function start2Player(season) {
   loadSeasonPitch(p2Season);     // a választott pálya
   Sound.matchStart(p2Season);    // és a hozzá tartozó hangcsoport
   doStart();                     // közös indítás (countdown, setup); a 2P ágakat a mód kapcsolja
+  if (typeof NetMP !== 'undefined' && NetMP.linked() && NetMP.role() === 'host') NetMP.hostStart(p2Season);
   scheduleBonus2P();
 }
 
@@ -94,11 +97,14 @@ function scheduleBonus2P() {
   }, delay);
 }
 function spawnBonus2P() {
+  if (typeof NetMP !== 'undefined' && NetMP.isGuest()) return;   // online: the host spawns it
   var dirX = Math.random() > 0.5 ? 1 : -1;
   pb = { x:PLX+PLW/2, y:PLY+PLH*0.35 + Math.random()*PLH*0.3,
          vx:(H*0.0038)*dirX, vy:(H*0.0038)*(Math.random()>0.5?1:-1), r:MR*0.6 };
 }
 function updateBonus2P() {
+  // online guest: the host owns the bonus ball; here it only keeps moving between packets
+  if (typeof NetMP !== 'undefined' && NetMP.isGuest()) { if (pb) { pb.x += pb.vx; pb.y += pb.vy; } return; }
   var now = Date.now();
   if (bonus2P.p1 && now > bonus2P.p1.until) bonus2P.p1 = null;
   if (bonus2P.p2 && now > bonus2P.p2.until) bonus2P.p2 = null;

@@ -537,7 +537,13 @@ var Screens = (function() {
   function showResult2P(winner, p1score, p2score) {
     if (typeof Sound !== 'undefined') Sound.matchStop();
     var title = el('resultTitle');
-    if (title) { title.textContent = 'Player ' + winner + ' wins'; title.className = 'won'; }
+    var netRole = (typeof NetMP !== 'undefined') ? NetMP.role() : null;   // online: host = P1 (right), guest = P2 (left)
+    if (title) {
+      if (netRole) {
+        var iWon = (winner === 1) === (netRole === 'host');
+        title.textContent = iWon ? 'You win' : 'You lose'; title.className = iWon ? 'won' : 'lost';
+      } else { title.textContent = 'Player ' + winner + ' wins'; title.className = 'won'; }
+    }
     var sc = el('resultScore');
     if (sc) sc.textContent = 'P1 ' + p1score + ' : ' + p2score + ' P2';
     var sw = el('resultStars'); if (sw) sw.innerHTML = '';

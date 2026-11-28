@@ -1,4 +1,6 @@
 function getTouchSide(clientX) {
+  // online: the whole screen moves MY two players
+  if (typeof NetMP !== 'undefined' && NetMP.touchSide()) return NetMP.touchSide();
   var lRect = lsav.getBoundingClientRect();
   var rRect = rsav.getBoundingClientRect();
   var mRect = document.getElementById('mid').getBoundingClientRect();
@@ -112,6 +114,7 @@ function doPowerHit(side) {
   spawnSparks(bx, by, bvx, bvy);
   triggerShake(8);
   hitEffect = { pad: best.tag, time: Date.now() };
+  if (typeof NetMP !== 'undefined' && side === 'left') NetMP.guestOwnHit();
 }
 
 // --- Pointer Events alapú vezérlés (touch + egér + touchpad + toll) ---

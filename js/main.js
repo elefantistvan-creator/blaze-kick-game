@@ -17,6 +17,7 @@ function loop(t) {
       else      { updateAI(); updateBall(); updateBallRotation(); }
       updateTrail(); coolPads();
     }
+    if (typeof NetMP !== 'undefined') { NetMP.hostStep(); NetMP.guestFrame(); }   // online: state out / paddles out
     simAcc -= SIM_DT; steps++;
   }
   if (steps >= 5) simAcc = 0;             // nagyon lassú gépen inkább lassuljon, mint hogy bepótoljon
@@ -29,10 +30,13 @@ function loop(t) {
 
 function endGame(won) {
   running = false;
+  if (typeof NetMP !== 'undefined') NetMP.hostEnd();   // online: tell the guest
   if (is2P) {
     is2P = false; pb = null;
     // 2P: won=true -> a JOBB oldal (1. játékos) nyert (sc2>=7), won=false -> 2. játékos
-    Screens.showResult2P(won ? 1 : 2, sc2, sc1);
+    // A JOBB oldal (1. játékos) góljai az sc2-ben vannak (a bal kapuba lőtt gól sc2++).
+    // HIBA VOLT: a "won" paramétert vette alapul, ami fordítva jött -> "Player 2 wins" 7:0-s P1 győzelemnél.
+    Screens.showResult2P(sc2 >= 7 ? 1 : 2, sc2, sc1);
     return;
   }
   var earned = 0;
@@ -83,6 +87,7 @@ document.addEventListener('visibilitychange', function() {
 function pauseGame() {
   if (!running || paused) return;
   paused = true; running = false;
+  if (typeof NetMP !== 'undefined') NetMP.localPause(true);
   var po = document.getElementById('pauseOverlay');
   if (po) po.style.display = 'flex';
 }
@@ -91,10 +96,12 @@ function resumeGame() {
   if (po) po.style.display = 'none';
   if (!paused) return;
   paused = false;
+  if (typeof NetMP !== 'undefined') NetMP.localPause(false);
   reRequestFullscreen();
   running = true;
 }
 function exitToMenu() {
+  if (typeof NetMP !== 'undefined') NetMP.localExit();
   paused = false; running = false; is2P = false; pb = null;
   Shop.reset();
   var po = document.getElementById('pauseOverlay');
@@ -187,6 +194,8 @@ bindBtn('miHow',          showHowTo);
 bindBtn('miExit',         exitGame);
 bindBtn('stagesBackBtn',  function(){ Screens.show('menu'); });
 bindBtn('pitchBackBtn',   function(){ Screens.show('menu'); });
+bindBtn('pitchOnlineBtn', function(){ if (typeof NetMP !== 'undefined') NetMP.showLobby(); });
+if (typeof NetMP !== 'undefined') NetMP.autoJoin();   // opened from the other phone's QR (?join=CODE)
 bindBtn('settingsBackBtn',function(){ Screens.show('menu'); });
 bindBtn('resetProgressBtn', resetProgress);
 

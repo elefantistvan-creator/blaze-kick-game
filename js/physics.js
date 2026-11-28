@@ -180,6 +180,8 @@ function updateBall() {
                       (isPowerActive(powerRight) && powerRight.type===12);
     // GÓL csak ha a labda TELJESEN a nyíláson belül van (különben kapufa/fal)
     if (!leftBlocked && by-BR >= leftGY && by+BR <= leftGY+leftGH) {
+      // online: the guest never scores itself; the host waits a moment for the guest's "I hit it"
+      if (typeof NetMP !== 'undefined' && (NetMP.guestNoGoal() || NetMP.hostHoldGoal())) return;
       sc2++; s2El.textContent=sc2; goalTime=Date.now(); goalScored='left'; Shop.onGoal(); if(is2P) onGoal2P();
       powerHitActive = false; fireTrailActive = false; autoShotActive = false; fireTrail = []; burnMarks = [];
       Sound.goal(); Haptics.goal(); spawnConfetti('left'); triggerGoalEffect('right');
@@ -195,6 +197,7 @@ function updateBall() {
     var rightBlocked = (isPowerActive(powerRight) && powerRight.type===11) ||
                        (isPowerActive(powerLeft)  && powerLeft.type===12);
     if (!rightBlocked && by-BR >= rightGY && by+BR <= rightGY+rightGH) {
+      if (typeof NetMP !== 'undefined' && NetMP.guestNoGoal()) return;
       sc1++; s1El.textContent=sc1; goalTime=Date.now(); goalScored='right'; Shop.onGoal(); if(is2P) onGoal2P();
       powerHitActive = false; fireTrailActive = false; autoShotActive = false; fireTrail = []; burnMarks = [];
       Sound.goal(); Haptics.goal(); spawnConfetti('right'); triggerGoalEffect('left');
@@ -211,6 +214,7 @@ function updateBall() {
     bounceRect(px, py, true, padVY, true);
     autoShotActive = false;
     Sound.paddle('me'); hitEffect={pad:'p', time:Date.now()}; addPadHeat('p'); rallyBoost();
+    if (typeof NetMP !== 'undefined') NetMP.guestOwnHit();
   }
   // Az auto-csatár lövése ÁTMEGY a gép kapusán (pro tier: "megállíthatatlan").
   // A gép CSATÁRA viszont még blokkolhat -> nem garantált instant gól.
@@ -234,6 +238,7 @@ function updateBall() {
       fireTrailActive = true;
     }
     Sound.paddle('me'); hitEffect={pad:'m', time:Date.now()}; addPadHeat('m'); rallyBoost();
+    if (typeof NetMP !== 'undefined') NetMP.guestOwnHit();
   }
   if (effAiMR > 0 && hitRect(amx-PW/2, amy-effAiMR, PW, effAiMR*2, bx,by,BR)) {
     bounceRect(amx, amy, false, aiMidVY, false);
