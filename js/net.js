@@ -321,8 +321,10 @@ var NetMP = (function () {
     if (linked) {
       var kind = path === 'direct' ? (pathKind === 'host' ? 'direct · same wifi' : 'direct · internet') : 'via server';
       if (role === 'host') {
-        s.textContent = 'Connected (' + kind + '). Close this and pick the pitch.';
+        s.textContent = 'Connected (' + kind + '). Pick the pitch…';
         el('nlWait').style.display = 'none';
+        // straight on to the pitch list: the host picks, both phones start
+        if (!inMatch && lobbyOpen()) setTimeout(function () { if (linked && !inMatch) { hideLobby(); openPitchSelect(); } }, 1200);
       } else {
         s.textContent = 'Connected (' + kind + '). The host picks the pitch…';
         el('nlJoin').style.display = 'none';
@@ -359,6 +361,7 @@ var NetMP = (function () {
     try { if (dc) dc.close(); if (pc) pc.close(); } catch (e) {}
     clients.forEach(function (c) { try { c.end(true); } catch (e) {} });
     clients = []; pc = null; dc = null; role = null; linked = false; inMatch = false; path = 'relay'; lastSeq = -1; seq = 0;
+    if (box) { el('nlPick').style.display = 'flex'; el('nlWait').style.display = 'none'; el('nlJoin').style.display = 'none'; el('nlStatus').textContent = ''; }
   }
 
   function toast(t) {

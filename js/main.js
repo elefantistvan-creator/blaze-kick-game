@@ -185,7 +185,7 @@ bindBtn('startBtn', function () {
   if (ss) ss.style.display = 'none';
   if (typeof startBlazeIntro === 'function') startBlazeIntro();
 });
-bindBtn('miStage',        openStages);bindBtn('miQuick',        startQuick);
+bindBtn('miStage',        openStages);bindBtn('miOnline',       function(){ if (typeof NetMP !== 'undefined') NetMP.showLobby(); });
 bindBtn('miTwo',          openPitchSelect);
 bindBtn('miShop',         openShop);
 bindBtn('shopBackBtn',    function(){ Screens.show('menu'); });
@@ -194,7 +194,6 @@ bindBtn('miHow',          showHowTo);
 bindBtn('miExit',         exitGame);
 bindBtn('stagesBackBtn',  function(){ Screens.show('menu'); });
 bindBtn('pitchBackBtn',   function(){ Screens.show('menu'); });
-bindBtn('pitchOnlineBtn', function(){ if (typeof NetMP !== 'undefined') NetMP.showLobby(); });
 if (typeof NetMP !== 'undefined') NetMP.autoJoin();   // opened from the other phone's QR (?join=CODE)
 bindBtn('settingsBackBtn',function(){ Screens.show('menu'); });
 bindBtn('resetProgressBtn', resetProgress);
