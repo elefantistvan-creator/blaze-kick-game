@@ -124,9 +124,15 @@ html, body {
 canvas { display:block; position:absolute; top:0; left:0; }
 
 /* Szünet gomb — felül középen, a dekor-sávban */
+/* Arcocska: fent középen, a labdát nézi (js/face.js). A szünet gomb jobbra került mellőle. */
+#bkFace {
+  position:absolute; top:0; left:50%;
+  transform:translateX(-50%);
+  z-index:6; pointer-events:none;
+}
 #pauseBtn {
   position:absolute;
-  top:8px; left:50%;
+  top:8px; left:calc(50% + 50px);
   transform:translateX(-50%);
   z-index:6;
   width:42px; height:42px;

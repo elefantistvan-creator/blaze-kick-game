@@ -25,6 +25,7 @@ function loop(t) {
   var idle = !running && !paused && !(countdown > 0) && !goalScored &&
              typeof Screens !== 'undefined' && Screens.anyOpen && Screens.anyOpen();
   if (!idle) { draw(); updateTapHints(); }
+  if (typeof Face !== 'undefined') Face.tick();   // arcocska: élőben követi a meccset
   requestAnimationFrame(loop);
 }
 
