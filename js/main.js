@@ -4,6 +4,9 @@
 // Régen képkockánként lépett a labda -> ha a telefon belassult (melegedés, sok
 // meccs után), a LABDA is lassult; 120 Hz-es kijelzőn pedig kétszer gyorsabb volt.
 var SIM_DT = 1000 / 60, simAcc = 0, simLast = 0;
+// SIMA RAJZ: a labdát a két utolsó fizika-lépés KÖZÖTT rajzoljuk (interpoláció).
+// Enélkül egyenetlen képkockáknál egyszer 0, máskor 2 lépés jut egy képre -> a labda "akad".
+var ibx = null, iby = null;
 function loop(t) {
   t = t || performance.now();
   var el = simLast ? t - simLast : SIM_DT;
@@ -12,6 +15,7 @@ function loop(t) {
   simAcc += el;
   var steps = 0;
   while (simAcc >= SIM_DT && steps < 5) {
+    ibx = bx; iby = by;                   // a lépés előtti helyzet
     if (running) {
       if (is2P) { updateBonus2P(); updateBall(); updateBallRotation(); }
       else      { updateAI(); updateBall(); updateBallRotation(); }
@@ -24,7 +28,15 @@ function loop(t) {
   // Menüben nem rajzolunk: a takaró képernyő mögött a pálya feleslegesen fűtötte a telefont
   var idle = !running && !paused && !(countdown > 0) && !goalScored &&
              typeof Screens !== 'undefined' && Screens.anyOpen && Screens.anyOpen();
-  if (!idle) { draw(); updateTapHints(); }
+  if (!idle) {
+    var a = simAcc / SIM_DT, sx = bx, sy = by;
+    // csak sima mozgásnál: teleport (kezdőrúgás, gól, online javítás) után nem húzunk köztes képet
+    if (ibx !== null && a > 0 && a < 1 && Math.abs(bx - ibx) + Math.abs(by - iby) < BR * 4) {
+      bx = ibx + (bx - ibx) * a; by = iby + (by - iby) * a;
+    }
+    draw(); bx = sx; by = sy;
+    updateTapHints();
+  }
   if (typeof Face !== 'undefined') Face.tick();   // arcocska: élőben követi a meccset
   requestAnimationFrame(loop);
 }

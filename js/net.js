@@ -297,10 +297,14 @@ var NetMP = (function () {
     st.textContent =
       '#netLobby{position:fixed;inset:0;z-index:9000;display:none;align-items:center;justify-content:center;background:rgba(5,8,18,.88)}' +
       '#netLobby .nl-card{background:#141b2e;border:1px solid #2a3552;border-radius:16px;padding:18px 22px;display:flex;flex-direction:column;align-items:center;gap:10px;max-height:94vh;overflow:auto;min-width:260px}' +
-      '#netLobby .nl-title{font-weight:800;font-size:20px;letter-spacing:1px}' +
+      '#netLobby .nl-card{color:#f3f6fb}' +
+      '#netLobby .btn{background:#2f4170;color:#fff;border:1px solid #5b72a8}' +
+      '#netLobby .btn.ghost{background:transparent;color:#e8edf5;border:1px solid #6b7da6}' +
+      '#netLobby #nlCodeIn{background:#f3f6fb;color:#0b1222}' +
+      '#netLobby .nl-title{font-weight:800;font-size:20px;letter-spacing:1px;color:#ffffff}' +
       '#netLobby #nlPick{display:flex;flex-direction:column;gap:10px}' +
-      '#netLobby .nl-code{font-weight:800;font-size:40px;letter-spacing:8px}' +
-      '#netLobby .nl-dim{color:#9aa6b8;font-size:13px;text-align:center}' +
+      '#netLobby .nl-code{font-weight:800;font-size:40px;letter-spacing:8px;color:#ffd166}' +
+      '#netLobby .nl-dim{color:#c9d2e0;font-size:13px;text-align:center}' +
       '#netLobby #nlCodeIn{font:800 30px system-ui;width:160px;text-align:center;text-transform:uppercase;border-radius:10px;border:0;padding:8px}' +
       '#netLobby #nlJoin{display:flex;gap:10px;align-items:center}' +
       '#netLobby #nlQr img{border-radius:6px;max-height:42vh}';
