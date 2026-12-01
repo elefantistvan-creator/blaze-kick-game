@@ -48,8 +48,11 @@
     el('path', { d:`M${-R*1.1} ${R*0.38} Q0 ${R*0.22} ${R*1.1} ${R*0.46}` }, grain);
     el('ellipse', { cx:-R*0.32, cy:-R*0.5, rx:R*0.3, ry:R*0.16, fill:'#fff', opacity:'.12', transform:'rotate(-18)' }, bodyG);
     const face = el('g', {}, bodyG);
-    const eyes = [el('path', { fill:EC, filter:`url(#oG${id})` }, face), el('path', { fill:EC, filter:`url(#oG${id})` }, face)];
-    const brows = [0,1].map(()=>el('path', { fill:'none', stroke:EC, 'stroke-width':Math.max(1.4, R*0.045), 'stroke-linecap':'round', opacity:'.9', filter:`url(#oG${id})` }, face));
+    // lowfx: telefonbarát mód – elmosás-szűrő helyett olcsó „ragyogás” (széles, halvány szegély a szem mögött)
+    const fx = o.lowfx ? {} : { filter:`url(#oG${id})` };
+    const halos = o.lowfx ? [0,1].map(()=>el('path', { fill:'none', stroke:EC, 'stroke-width':Math.max(2, R*0.11), 'stroke-linejoin':'round', opacity:'.28' }, face)) : null;
+    const eyes = [el('path', { fill:EC, ...fx }, face), el('path', { fill:EC, ...fx }, face)];
+    const brows = [0,1].map(()=>el('path', { fill:'none', stroke:EC, 'stroke-width':Math.max(1.4, R*0.045), 'stroke-linecap':'round', opacity:'.9', ...fx }, face));
     const hands = [-1,1].map(()=>{
       const g = el('g', {}, svg);
       el('circle', { cx:0, cy:0, r:R*0.2, fill:`url(#oH${id})` }, g);
@@ -63,6 +66,7 @@
     let tx = 0, ty = 0, ex = 0, ey = 0, last = 0, t0 = performance.now();
     let blinkStart = -1, blinkDur = 120, nextBlink = 0;
     let hopStart = -1, hopN = 0, hopDown = false;          // ugrás
+    let lastL = null, lastT = null, hostRect = null;        // elhelyezés gyorsítótár (nincs képkockánkénti layout-lekérdezés)
     const hp = [null, null];                                  // kezek simított helye (lekésve követnek)
 
     function eyePath(i, x, y, lid){
@@ -75,14 +79,16 @@
     }
 
     function update(s){
-      host.style.left = (s.cx - cx)+'px'; host.style.top = (s.floor - shadowY)+'px';
+      const L = Math.round(s.cx - cx), Tp = Math.round(s.floor - shadowY);
+      if(L !== lastL || Tp !== lastT){ host.style.left = L+'px'; host.style.top = Tp+'px'; lastL = L; lastT = Tp; hostRect = null; }
       const now = performance.now(), dt = last ? Math.min(100, now-last) : 16.7; last = now;
       const a = 1 - Math.exp(-dt/140);
       for(const k in DEF) E[k] += (T[k] - E[k]) * a;
 
       // fej: a célpont felé fordul (lassabb), a szem kicsit előbb mozdul fel/le (gyorsabb)
-      const hr = host.getBoundingClientRect();
-      const ox = hr.left + cx, oy = hr.top + cy;
+      let ox, oy;
+      if(s.origin){ ox = s.origin.x; oy = s.origin.y; }                       // a hívó adja: a gömb közepe a képernyőn
+      else { if(!hostRect) hostRect = host.getBoundingClientRect(); ox = hostRect.left + cx; oy = hostRect.top + cy; }
       const vx = s.target.x - ox, vy = s.target.y - oy, d = Math.hypot(vx, vy) || 1, kk = Math.min(1, d/(R*4));
       const wantX = clamp(vx/d*kk, -1, 1), wantY = clamp(vy/d*kk, -1, 1);
       tx += (wantX - tx) * (1 - Math.exp(-dt/170));
@@ -122,7 +128,8 @@
       const exs = [-R*0.3, R*0.3], eyY = -R*0.04;
       for(let i=0;i<2;i++){
         const x = fx + exs[i]*(1 - 0.18*Math.abs(tx)) + (i===0 ? -1 : 1)*0;
-        eyes[i].setAttribute('d', eyePath(i, x, fy + eyY, lid));
+        const ed = eyePath(i, x, fy + eyY, lid);
+        eyes[i].setAttribute('d', ed); if(halos) halos[i].setAttribute('d', ed);
         const bw = R*0.15*E.pupil, by = fy + eyY - R*0.3 - E.browY*R*0.08;
         brows[i].setAttribute('d', `M${x-bw} ${by} Q${x} ${by - R*0.05} ${x+bw} ${by}`);
         const ang = (i===0 ? -1 : 1) * E.browTilt * 16;

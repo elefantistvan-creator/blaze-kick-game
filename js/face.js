@@ -17,20 +17,23 @@ var Face = (function(){
   };
   var host, cv, oko = null, builtFor = -1, shown = false;
   var cur = 0, want = 1, wantSince = 0, holdUntil = 0, lastGoal = null, avgSpd = 0;
+  var cvRect = null, rectAt = 0;   // a vászon helye: ritkán kérdezzük le (nem minden képkockában)
 
   function init() { host = document.getElementById('bkFace'); cv = document.getElementById('c'); }
 
   function build() {
     var R = Math.max(12, Math.round(PLY * 0.6));   // 50%-kal nagyobb: belelóghat a pályába
     host.innerHTML = '';
-    oko = Oko(host, { size: R, shadow: false, rim: true });
+    oko = Oko(host, { size: R, shadow: false, rim: true, lowfx: true });
     cur = 0;
     builtFor = Math.round(PLY);
   }
   function setMood(n) { if (n !== cur) { cur = n; oko.setExpr(FEEL[n]); } }
 
+  var frame = 0;
   function tick() {
     if (!host || !window.Oko) return;
+    if ((++frame & 1) && shown) return;   // Oko 30 kép/mp-vel frissül (a játék 60-nal) – a mozgáson nem látszik, a telefonnak könnyebb
     var online = typeof NetMP !== 'undefined' && NetMP.active && NetMP.active();
     var cd = typeof countdown !== 'undefined' && countdown > 0;
     var show = !is2P && !online && (running || goalScored || cd);
@@ -39,7 +42,8 @@ var Face = (function(){
     if (builtFor !== Math.round(PLY)) build();
 
     var now = performance.now();
-    var r = cv.getBoundingClientRect();
+    if (!cvRect || now - rectAt > 1000) { cvRect = cv.getBoundingClientRect(); rectAt = now; }
+    var r = cvRect;
     var target = cd || !ballVisible ? { x: r.left + W / 2, y: r.top + H / 2 } : { x: r.left + bx * r.width / W, y: r.top + by * r.height / H };
 
     // érzés
@@ -63,7 +67,8 @@ var Face = (function(){
     // elhelyezés: a gömb közepe a pálya fölötti sáv közepén
     // a gömb teljesen látsszon felül (ugrás és lebegés is belefér); lefelé belelóghat a pályába
     var Rr = Math.max(12, Math.round(PLY * 0.6));
-    oko.update({ cx: W / 2, floor: oko.floorFor(Math.max(PLY * 0.5, Rr * 1.12 + 2)), target: target });
+    var cyO = Math.max(PLY * 0.5, Rr * 1.12 + 2);
+    oko.update({ cx: W / 2, floor: oko.floorFor(cyO), target: target, origin: { x: r.left + (W / 2) * r.width / W, y: r.top + cyO * r.height / H } });
   }
   return { init: init, tick: tick };
 })();
