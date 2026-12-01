@@ -46,7 +46,7 @@ var Face = (function(){
     var sp = Math.hypot(bvx, bvy);
     if (running && !goalScored && sp > 0) avgSpd = avgSpd ? avgSpd * 0.995 + sp * 0.005 : sp;
     if (goalScored !== lastGoal) {
-      if (goalScored === 'right') { want = 3; holdUntil = now + 2000; }        // a te gólod
+      if (goalScored === 'right') { want = 3; holdUntil = now + 2000; oko.jump(2, { down: true }); }   // a te gólod: két ugrás
       else if (goalScored === 'left') { want = 6; holdUntil = now + 2000; }    // kapott gól
       lastGoal = goalScored;
     }

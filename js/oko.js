@@ -62,6 +62,8 @@
     const E = { ...DEF }; let T = { ...DEF };
     let tx = 0, ty = 0, ex = 0, ey = 0, last = 0, t0 = performance.now();
     let blinkStart = -1, blinkDur = 120, nextBlink = 0;
+    let hopStart = -1, hopN = 0, hopDown = false;          // ugrás
+    const hp = [null, null];                                  // kezek simított helye (lekésve követnek)
 
     function eyePath(i, x, y, lid){
       const w = R*0.145*E.pupil*(1 - 0.22*Math.abs(tx)), hgt = R*0.185;
@@ -99,7 +101,19 @@
 
       // lebegés
       const t = (now - t0)/1000, bob = Math.sin(t*1.6)*R*0.035;
-      bodyG.setAttribute('transform', `translate(${cx} ${cy + bob}) rotate(${(tx*5).toFixed(2)})`);
+      // ugrás: hopN ugrás egymás után; down: a „talaj” lejjebb van, a csúcs a normál helyen (kevés hely fölötte)
+      let jy = 0, sq = 0;
+      if(hopStart >= 0){
+        const ph = (now - hopStart)/380;                       // egy ugrás 380 ms
+        if(ph >= hopN) hopStart = -1;
+        else {
+          const h = Math.abs(Math.sin(Math.PI*ph)), env = Math.min(1, ph/0.15, (hopN-ph)/0.15), A = R*0.75;
+          jy = hopDown ? A*(1-h)*env : -A*h;
+          sq = 0.13*(1-h)*env;                                  // földet éréskor lapul
+        }
+      }
+      const by0 = cy + bob + jy;
+      bodyG.setAttribute('transform', `translate(${cx} ${by0}) rotate(${(tx*5).toFixed(2)}) scale(${(1+sq).toFixed(3)} ${(1-sq).toFixed(3)})`);
       shadow.setAttribute('rx', R*0.78*(1 - bob/R*0.6)); shadow.setAttribute('opacity', (0.32 - bob/R*0.4).toFixed(3));
       grain.setAttribute('transform', `translate(${(tx*R*0.16).toFixed(2)} ${(ty*R*0.06).toFixed(2)})`);
 
@@ -116,15 +130,20 @@
       }
 
       // kezek: külön lebegnek, a fordulást kicsit követik; szorításnál közelebb és feljebb jönnek
-      hands.forEach((g,i)=>{
+      // a kezek lekésve, rugósan követik a testet (ugrásnál, fordulásnál is)
+            hands.forEach((g,i)=>{
         const side = i===0 ? -1 : 1;
-        const hx = cx + side*R*(1.45 - 0.22*E.squeeze) + tx*R*0.1;
-        const hy = cy + R*0.35 - E.squeeze*R*0.12 + Math.sin(t*1.9 + i*1.7)*R*0.05;
-        g.setAttribute('transform', `translate(${hx.toFixed(2)} ${hy.toFixed(2)})`);
+        const wx = cx + side*R*(1.45 - 0.22*E.squeeze) + tx*R*0.18;
+        const wy = by0 + R*0.35 - E.squeeze*R*0.12 + Math.sin(t*1.9 + i*1.7)*R*0.05;
+        if(!hp[i]) hp[i] = { x:wx, y:wy };
+        const a2 = 1 - Math.exp(-dt/(i===0 ? 150 : 190));          // a két kéz kicsit eltérő késéssel
+        hp[i].x += (wx - hp[i].x)*a2; hp[i].y += (wy - hp[i].y)*a2;
+        g.setAttribute('transform', `translate(${hp[i].x.toFixed(2)} ${hp[i].y.toFixed(2)})`);
       });
     }
     // center: a gömb közepe kerüljön ide (a host szülőjében, px) – lebegő elhelyezéshez árnyék nélkül
-    return { update, setExpr(x){ T = { ...DEF, ...(x||{}) }; }, DEF, floorFor(centerY){ return centerY - cy + shadowY; } };
+    return { update, setExpr(x){ T = { ...DEF, ...(x||{}) }; }, DEF, floorFor(centerY){ return centerY - cy + shadowY; },
+      jump(n=2, opt={}){ hopStart = performance.now(); hopN = n; hopDown = !!opt.down; } };
   }
   Oko.DEF = DEF;
   window.Oko = Oko;
