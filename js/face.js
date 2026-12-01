@@ -1,75 +1,68 @@
-// Arcocska a Blaze Kickben: fent középen ül, végig a LABDÁT nézi, és élőben éli át a meccset.
-// Nem utólag reagál: minden képkockánál a játék állása alapján dönti el, mit érez.
-//   - a labda a te kapud felé tart, és célba menne  -> aggódik (közel: pánik)
-//   - a labda az ellenfél kapuja felé tart, és célba menne -> reménykedik
-//   - hosszú passzolgatás, nincs veszély -> unatkozik
-//   - pillanatok: gól neked / kapott gól / védés a kapud előtt / kapufa
+// Oko a Blaze Kickben – fent középen lebeg, a pálya felső széle fölött.
+// Végig a LABDÁT nézi (fejmozgással), és a meccs alaphelyzeteire vált érzést.
+// Az érzések István saját beállításai az Oko oldalról (számozott lista, lásd FEEL).
+//   alap:              1 nyugodt
+//   gyors labda:       4 meglepett   (a labda sebessége a meccs eddigi átlagának másfélszerese fölött)
+//   gól neked:         3 boldog      (kb. 2 mp)
+//   kapott gól:        6 szomorú     (kb. 2 mp)
+//   hosszú passzolgatás (10+ ütés gól nélkül): 8 álmos
 // Csak 1 játékos módban látszik (2P-ben és online nem).
 var Face = (function(){
-  var m = null, host = null, cv = null;
-  var cur = 'focus', want = 'focus', wantSince = 0;
-  var lastGoal = null, lastVx = 0, busyUntil = 0, shown = false;
+  var FEEL = {
+    1:{ open:1, smile:0, tilt:0, pupil:1, browY:0, browTilt:0, squeeze:0 },
+    3:{ open:1.2, smile:0.9, tilt:0.05, pupil:1.5, browY:0.35, browTilt:0.2, squeeze:1 },
+    4:{ open:1.4, smile:0, tilt:1, pupil:1.5, browY:1, browTilt:-0.05, squeeze:0 },
+    6:{ open:1.4, smile:0.9, tilt:1, pupil:1, browY:1, browTilt:0.9, squeeze:1 },
+    8:{ open:0.25, smile:0.5, tilt:-0.15, pupil:1.25, browY:-1, browTilt:-0.3, squeeze:1 }
+  };
+  var host, cv, oko = null, builtFor = -1, shown = false;
+  var cur = 0, want = 1, wantSince = 0, holdUntil = 0, lastGoal = null, avgSpd = 0;
 
-  function init() {
-    host = document.getElementById('bkFace'); cv = document.getElementById('c');
-    if (!host || !window.Mascot) return;
-    m = Mascot(host, { size: 46, mood: 'focus', style: 'line' });
-  }
+  function init() { host = document.getElementById('bkFace'); cv = document.getElementById('c'); }
 
-  // hol érné el a labda az adott gólvonalat (a felső/alsó falról visszapattanva)
-  function projectY(xLine) {
-    if (!bvx) return null;
-    var t = (xLine - bx) / bvx; if (t < 0) return null;
-    var top = PLY + BR, h = PLH - 2*BR, y = by + bvy * t;
-    if (h <= 0) return y;
-    var r = (y - top) % (2*h); if (r < 0) r += 2*h;
-    return top + (r <= h ? r : 2*h - r);
+  function build() {
+    var R = Math.max(8, Math.round(PLY * 0.4));
+    host.innerHTML = '';
+    oko = Oko(host, { size: R, shadow: false, rim: true });
+    cur = 0;
+    builtFor = Math.round(PLY);
   }
-  function onTarget(yAt) { return yAt !== null && yAt > GY - BR && yAt < GY + GH + BR; }
-  function flash(mood, ms) { m.react(mood, ms); busyUntil = performance.now() + ms; }
+  function setMood(n) { if (n !== cur) { cur = n; oko.setExpr(FEEL[n]); } }
 
   function tick() {
-    if (!m) return;
+    if (!host || !window.Oko) return;
     var online = typeof NetMP !== 'undefined' && NetMP.active && NetMP.active();
-    var show = !is2P && !online && (running || goalScored || (typeof countdown !== 'undefined' && countdown > 0));
-    if (show !== shown) { host.style.display = show ? '' : 'none'; shown = show; if (!show) { lastGoal = null; lastVx = 0; } }
+    var cd = typeof countdown !== 'undefined' && countdown > 0;
+    var show = !is2P && !online && (running || goalScored || cd);
+    if (show !== shown) { host.style.display = show ? '' : 'none'; shown = show; if (show) { avgSpd = 0; lastGoal = null; } }
     if (!show) return;
-
-    // a szeme a labdán
-    var r = cv.getBoundingClientRect();
-    if (ballVisible) m.watch(r.left + bx * r.width / W, r.top + by * r.height / H); else m.watch(null);
+    if (builtFor !== Math.round(PLY)) build();
 
     var now = performance.now();
+    var r = cv.getBoundingClientRect();
+    var target = cd || !ballVisible ? { x: r.left + W / 2, y: r.top + H / 2 } : { x: r.left + bx * r.width / W, y: r.top + by * r.height / H };
 
-    // pillanatok
+    // érzés
+    var sp = Math.hypot(bvx, bvy);
+    if (running && !goalScored && sp > 0) avgSpd = avgSpd ? avgSpd * 0.995 + sp * 0.005 : sp;
     if (goalScored !== lastGoal) {
-      if (goalScored === 'right') flash('happy', 1700);      // a te gólod
-      else if (goalScored === 'left') flash('sad', 1700);    // kapott gól
+      if (goalScored === 'right') { want = 3; holdUntil = now + 2000; }        // a te gólod
+      else if (goalScored === 'left') { want = 6; holdUntil = now + 2000; }    // kapott gól
       lastGoal = goalScored;
     }
-    if (!goalScored && bvx && lastVx && (bvx > 0) !== (lastVx > 0)) {
-      var post = Math.min(Math.abs(by - GY), Math.abs(by - (GY + GH))) < BR * 3;
-      if (bx < PLX + PLW * 0.12) flash(post ? 'oops' : 'good', 900);   // a te kapud előtt: kapufa / védés
-      else if (bx > PLX + PLW * 0.88 && post) flash('oops', 900);       // az ő kapufájuk: majdnem!
-    }
-    lastVx = bvx;
-    if (now < busyUntil) return;
-
-    // folyamatos állapot
-    var w = 'focus';
-    if (!goalScored && running && Date.now() - goalTime > 1200) {
-      if (bvx < 0 && onTarget(projectY(PLX))) {
-        var d = (bx - PLX) / PLW;
-        w = d < 0.25 ? 'panic' : d < 0.55 ? 'worry' : 'focus';
-      } else if (bvx > 0 && onTarget(projectY(PLX + PLW))) {
-        if ((PLX + PLW - bx) / PLW < 0.35) w = 'hope';
+    if (now > holdUntil) {
+      var w = 1;
+      if (running && !goalScored && !cd) {
+        if (avgSpd && sp > avgSpd * 1.5) { w = 4; holdUntil = now + 700; }    // gyors labda: csodálkozik, kicsit kitart
+        else if (rallyHits >= 10) w = 8;                                         // hosszú passzolgatás: álmos
       }
-      if (w === 'focus' && rallyHits >= 10) w = 'bored';
+      want = w;
     }
-    if (w !== want) { want = w; wantSince = now; }
-    if (want !== cur && now - wantSince > 120) { cur = want; m.set(cur); }   // 120 ms türelem: ne villogjon
-  }
+    if (want !== cur) setMood(want);
 
+    // elhelyezés: a gömb közepe a pálya fölötti sáv közepén
+    oko.update({ cx: W / 2, floor: oko.floorFor(PLY * 0.5), target: target });
+  }
   return { init: init, tick: tick };
 })();
 Face.init();

@@ -124,10 +124,9 @@ html, body {
 canvas { display:block; position:absolute; top:0; left:0; }
 
 /* Szünet gomb — felül középen, a dekor-sávban */
-/* Arcocska: fent középen, a labdát nézi (js/face.js). A szünet gomb jobbra került mellőle. */
+/* Oko: fent középen lebeg, a labdát nézi (js/oko.js + js/face.js). A szünet gomb jobbra került mellőle. */
 #bkFace {
-  position:absolute; top:0; left:50%;
-  transform:translateX(-50%);
+  position:absolute; top:0; left:0;      /* oko.js helyezi el: a gömb közepe a pálya fölötti sáv közepén */
   z-index:6; pointer-events:none;
 }
 #pauseBtn {
