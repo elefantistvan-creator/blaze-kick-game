@@ -6,7 +6,7 @@
 //   gól neked:         3 boldog      (kb. 2 mp)
 //   kapott gól:        6 szomorú     (kb. 2 mp)
 //   hosszú passzolgatás (10+ ütés gól nélkül): 8 álmos
-// Csak 1 játékos módban látszik (2P-ben és online nem).
+// 1 játékos módban és online is látszik (egy telefonon kettesben nem). Online mindkét telefonon a saját játékosának szurkol.
 var Face = (function(){
   var FEEL = {
     1:{ open:1, smile:0, tilt:0, pupil:1, browY:0, browTilt:0, squeeze:0 },
@@ -36,8 +36,13 @@ var Face = (function(){
     if ((++frame & 1) && shown) return;   // Oko 30 kép/mp-vel frissül (a játék 60-nal) – a mozgáson nem látszik, a telefonnak könnyebb
     var online = typeof NetMP !== 'undefined' && NetMP.active && NetMP.active();
     var cd = typeof countdown !== 'undefined' && countdown > 0;
-    var show = !is2P && !online && (running || goalScored || cd);
-    if (show !== shown) { host.style.display = show ? '' : 'none'; shown = show; if (show) { avgSpd = 0; lastGoal = null; } }
+    var show = (!is2P || online) && (running || goalScored || cd);
+    if (show !== shown) {
+      host.style.display = show ? '' : 'none'; shown = show; if (show) { avgSpd = 0; lastGoal = null; }
+      // online a felvett bónuszok kiírása is fent középen van: a két kiírás Oko két oldalára kerül
+      var bar = document.getElementById('bonusBanner');
+      if (bar) { bar.classList.toggle('oko', show && online); bar.style.setProperty('--okoW', (Math.max(12, Math.round(PLY * 0.6)) * 4 + 16) + 'px'); }
+    }
     if (!show) return;
     if (builtFor !== Math.round(PLY)) build();
 
@@ -50,8 +55,11 @@ var Face = (function(){
     var sp = Math.hypot(bvx, bvy);
     if (running && !goalScored && sp > 0) avgSpd = avgSpd ? avgSpd * 0.995 + sp * 0.005 : sp;
     if (goalScored !== lastGoal) {
-      if (goalScored === 'right') { want = 3; holdUntil = now + 2000; oko.jump(2, { down: true }); }   // a te gólod: két ugrás
-      else if (goalScored === 'left') { want = 6; holdUntil = now + 2000; }    // kapott gól
+      // melyik kapu a „miénk”: 1 játékosnál és online vendégként a bal oldali játékos vagyunk (a jobb kapuba lövünk),
+      // online házigazdaként a jobb oldali (a bal kapuba lövünk)
+      var mine = online && NetMP.role && NetMP.role() === 'host' ? 'left' : 'right';
+      if (goalScored === mine) { want = 3; holdUntil = now + 2000; oko.jump(2, { down: true }); }   // a te gólod: két ugrás
+      else if (goalScored) { want = 6; holdUntil = now + 2000; }                                     // kapott gól
       lastGoal = goalScored;
     }
     if (now > holdUntil) {

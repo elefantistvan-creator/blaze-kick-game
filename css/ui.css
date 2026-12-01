@@ -577,6 +577,10 @@
 }
 .bonus-pill.p2 { color: #9fdcff; border: 1px solid rgba(79,195,247,.55); }  /* bal */
 .bonus-pill.p1 { color: #ffb0ae; border: 1px solid rgba(239,83,80,.55);  }  /* jobb */
+/* online Oko is fent középen lebeg: a két kiírás az ő két oldalára kerül */
+#bonusBanner.oko { left: 0; right: 0; transform: none; display: grid !important; grid-template-columns: 1fr var(--okoW, 90px) 1fr; gap: 0; }
+#bonusBanner.oko #bonusL { grid-column: 1; justify-self: end; }
+#bonusBanner.oko #bonusR { grid-column: 3; justify-self: start; }
 
 @keyframes bonusPop {
   0%   { transform: scale(0.7); opacity: 0; }
