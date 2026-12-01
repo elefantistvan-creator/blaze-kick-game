@@ -124,17 +124,16 @@ html, body {
 canvas { display:block; position:absolute; top:0; left:0; }
 
 /* Szünet gomb — felül középen, a dekor-sávban */
-/* Oko: fent középen lebeg, a labdát nézi (js/oko.js + js/face.js). A szünet gomb jobbra került mellőle. */
+/* Oko: fent középen lebeg, a labdát nézi (js/oko.js + js/face.js). A szünet gomb jobbra kint van. */
 #bkFace {
   position:absolute; top:0; left:0;      /* oko.js helyezi el: a gömb közepe a pálya fölötti sáv közepén */
   z-index:6; pointer-events:none;
 }
 #pauseBtn {
   position:absolute;
-  top:8px; left:calc(50% + 50px);
-  transform:translateX(-50%);
+  top:6px; right:10px;                   /* jobbra kint, kisebben – fent középen Oko van */
   z-index:6;
-  width:42px; height:42px;
+  width:32px; height:32px;
   border-radius:50%;
   background:rgba(0,0,0,0.4);
   color:#fff;
@@ -147,7 +146,7 @@ canvas { display:block; position:absolute; top:0; left:0; }
 }
 #pauseBtn::before, #pauseBtn::after {
   content:"";
-  width:4px; height:15px;
+  width:3px; height:11px;
   background:#fff;
   border-radius:1px;
 }

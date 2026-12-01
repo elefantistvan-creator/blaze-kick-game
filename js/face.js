@@ -21,7 +21,7 @@ var Face = (function(){
   function init() { host = document.getElementById('bkFace'); cv = document.getElementById('c'); }
 
   function build() {
-    var R = Math.max(8, Math.round(PLY * 0.4));
+    var R = Math.max(12, Math.round(PLY * 0.6));   // 50%-kal nagyobb: belelóghat a pályába
     host.innerHTML = '';
     oko = Oko(host, { size: R, shadow: false, rim: true });
     cur = 0;
@@ -61,7 +61,9 @@ var Face = (function(){
     if (want !== cur) setMood(want);
 
     // elhelyezés: a gömb közepe a pálya fölötti sáv közepén
-    oko.update({ cx: W / 2, floor: oko.floorFor(PLY * 0.5), target: target });
+    // a gömb teljesen látsszon felül (ugrás és lebegés is belefér); lefelé belelóghat a pályába
+    var Rr = Math.max(12, Math.round(PLY * 0.6));
+    oko.update({ cx: W / 2, floor: oko.floorFor(Math.max(PLY * 0.5, Rr * 1.12 + 2)), target: target });
   }
   return { init: init, tick: tick };
 })();
