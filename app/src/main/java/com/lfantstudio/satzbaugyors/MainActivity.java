@@ -66,6 +66,7 @@ public class MainActivity extends Activity {
     Button micBtn;
     LinearLayout histBox;
     String lastResult = "";
+    boolean lastDir = true;   // az utolsó eredmény iránya (true = német szöveg)
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -155,12 +156,11 @@ public class MainActivity extends Activity {
         result = new TextView(this); result.setTextColor(GOLD); result.setTextSize(26); result.setTypeface(Typeface.DEFAULT_BOLD);
         result.setPadding(dp(14), dp(16), dp(14), dp(16)); result.setBackground(round(0xFF121A2A, 14, 0x55FFD166));
         result.setMinHeight(dp(80)); result.setTextIsSelectable(true);
-        result.setOnClickListener(v -> speak(lastResult, !huToDe));
         lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(18);
         root.addView(result, lp);
 
         LinearLayout row2 = new LinearLayout(this); row2.setGravity(Gravity.END);
-        Button say = btn("🔊 Felolvas", CARD, TXT); say.setOnClickListener(v -> speak(lastResult, !huToDe));
+        Button say = btn("🔊 Felolvas", CARD, TXT); say.setOnClickListener(v -> speak(lastResult, lastDir));
         Button cp = btn("📋 Másol", CARD, TXT); cp.setOnClickListener(v -> copy(lastResult));
         LinearLayout.LayoutParams c = new LinearLayout.LayoutParams(-2, -2); c.rightMargin = dp(8);
         row2.addView(say, c); row2.addView(cp);
@@ -211,8 +211,7 @@ public class MainActivity extends Activity {
         boolean dir = huToDe;
         status.setText("Fordítás…");
         tr.translate(s).addOnSuccessListener(t -> {
-            lastResult = t; result.setText(t); status.setText("");
-            speak(t, dir);
+            lastResult = t; lastDir = dir; result.setText(t); status.setText("");   // NEM olvassa fel magától: csak a 🔊 gombra
             addHistory(s, t, dir);
         }).addOnFailureListener(e -> status.setText("Nem sikerült. Első használatkor internet kell a nyelvi csomaghoz."));
     }
@@ -314,12 +313,12 @@ public class MainActivity extends Activity {
             v.setText(s + "\n" + t);
             v.setTextColor(TXT); v.setTextSize(15); v.setPadding(dp(12), dp(10), dp(12), dp(10));
             v.setBackground(round(CARD, 12, 0));
-            v.setOnClickListener(x -> { lastResult = t; result.setText(t); speak(t, d); });
+            v.setOnClickListener(x -> { lastResult = t; result.setText(t); lastDir = d; });
             v.setOnLongClickListener(x -> { copy(d ? s + " = " + t : t + " = " + s); return true; });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(8);
             histBox.addView(v, lp);
         }
-        TextView tip = new TextView(this); tip.setText("Koppintás: felolvas · Hosszan nyomva: másolás (magyar = német)"); tip.setTextColor(MUT); tip.setTextSize(13);
+        TextView tip = new TextView(this); tip.setText("Koppintás: előhozza (🔊 gombbal felolvasható) · Hosszan nyomva: másolás (magyar = német)"); tip.setTextColor(MUT); tip.setTextSize(13);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(8);
         histBox.addView(tip, lp);
     }
