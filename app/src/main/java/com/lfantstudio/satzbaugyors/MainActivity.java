@@ -66,7 +66,8 @@ public class MainActivity extends Activity {
     Button micBtn;
     LinearLayout histBox;
     String lastResult = "";
-    boolean lastDir = true;   // az utolsó eredmény iránya (true = német szöveg)
+    boolean lastDir = true;
+    boolean slow;             // 🐢 lassú felolvasás (tanuláshoz)   // az utolsó eredmény iránya (true = német szöveg)
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -74,6 +75,7 @@ public class MainActivity extends Activity {
         else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         prefs = getSharedPreferences("sg", MODE_PRIVATE);
         huToDe = prefs.getBoolean("huToDe", true);
+        slow = prefs.getBoolean("slow", false);
         buildUi();
         trHuDe = Translation.getClient(new TranslatorOptions.Builder().setSourceLanguage(TranslateLanguage.HUNGARIAN).setTargetLanguage(TranslateLanguage.GERMAN).build());
         trDeHu = Translation.getClient(new TranslatorOptions.Builder().setSourceLanguage(TranslateLanguage.GERMAN).setTargetLanguage(TranslateLanguage.HUNGARIAN).build());
@@ -162,8 +164,10 @@ public class MainActivity extends Activity {
         LinearLayout row2 = new LinearLayout(this); row2.setGravity(Gravity.END);
         Button say = btn("🔊 Felolvas", CARD, TXT); say.setOnClickListener(v -> speak(lastResult, lastDir));
         Button cp = btn("📋 Másol", CARD, TXT); cp.setOnClickListener(v -> copy(lastResult));
+        Button sl = btn(slow ? "🐢" : "🐇", CARD, TXT);
+        sl.setOnClickListener(v -> { slow = !slow; prefs.edit().putBoolean("slow", slow).apply(); sl.setText(slow ? "🐢" : "🐇"); speak(lastResult, lastDir); });
         LinearLayout.LayoutParams c = new LinearLayout.LayoutParams(-2, -2); c.rightMargin = dp(8);
-        row2.addView(say, c); row2.addView(cp);
+        row2.addView(sl, c); row2.addView(say, c); row2.addView(cp);
         lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(8);
         root.addView(row2, lp);
 
@@ -275,6 +279,8 @@ public class MainActivity extends Activity {
     void speak(String t, boolean german) {
         if (!ttsOk || t == null || t.isEmpty()) return;
         tts.setLanguage(german ? Locale.GERMAN : new Locale("hu", "HU"));
+        tts.setSpeechRate(slow ? 0.6f : 0.9f);   // saját tempó: a telefon alapbeállítása túl gyors volt
+        tts.setPitch(1.0f);
         tts.speak(t, TextToSpeech.QUEUE_FLUSH, null, "sg");
     }
 
