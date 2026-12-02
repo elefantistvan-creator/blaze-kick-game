@@ -1,0 +1,37 @@
+name: Android build (Satzbau Gyors)
+on:
+  push:
+    branches: [satzbau-gyors]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build debug APK
+        run: |
+          set -o pipefail
+          {
+            export JAVA_HOME="${JAVA_HOME_17_X64:-$JAVA_HOME}"; export PATH="$JAVA_HOME/bin:$PATH"
+            SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+            yes | "$SDKM" --licenses > /dev/null || true
+            "$SDKM" "platforms;android-36" "build-tools;36.0.0" | tail -3
+            curl -sSL https://services.gradle.org/distributions/gradle-8.14.3-bin.zip -o /tmp/g.zip && unzip -q /tmp/g.zip -d /tmp
+            /tmp/gradle-8.14.3/bin/gradle --no-daemon --stacktrace assembleDebug
+          } 2>&1 | tee /tmp/build.log
+      - name: Publish the APK on the satzbau-gyors-build branch
+        run: |
+          mkdir -p /tmp/out
+          cp app/build/outputs/apk/debug/app-debug.apk /tmp/out/satzbau-gyors.apk
+          echo "${GITHUB_SHA}" > /tmp/out/SOURCE_COMMIT
+          cd /tmp/out && git init -q -b satzbau-gyors-build && git config user.name gha && git config user.email gha@github.com
+          git add . && git commit -qm "Satzbau Gyors build of ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" satzbau-gyors-build
+      - name: On failure, publish the build log
+        if: failure()
+        run: |
+          mkdir -p /tmp/log && (cp /tmp/build.log /tmp/log/build.log 2>/dev/null || echo "no log" > /tmp/log/build.log)
+          cd /tmp/log && git init -q -b satzbau-gyors-log && git config user.name gha && git config user.email gha@github.com
+          git add . && git commit -qm "log ${GITHUB_SHA}" && git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" satzbau-gyors-log
